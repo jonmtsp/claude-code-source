@@ -297,6 +297,19 @@ export async function getAnthropicClient({
     return new AnthropicVertex(vertexArgs) as unknown as Anthropic
   }
 
+  // Local LLM provider — points at the Anthropic-to-OpenAI proxy running on localhost
+  if (isEnvTruthy(process.env.CLAUDE_CODE_USE_LOCAL_LLM)) {
+    const proxyPort = process.env.LOCAL_PROXY_PORT || '8899'
+    const baseURL = process.env.ANTHROPIC_BASE_URL || `http://localhost:${proxyPort}`
+    const localClientConfig: ConstructorParameters<typeof Anthropic>[0] = {
+      apiKey: process.env.ANTHROPIC_API_KEY || 'local-llm-key',
+      baseURL,
+      ...ARGS,
+      ...(isDebugToStdErr() && { logger: createStderrLogger() }),
+    }
+    return new Anthropic(localClientConfig)
+  }
+
   // Determine authentication method based on available tokens
   const clientConfig: ConstructorParameters<typeof Anthropic>[0] = {
     apiKey: isClaudeAISubscriber() ? null : apiKey || getAnthropicApiKey(),
